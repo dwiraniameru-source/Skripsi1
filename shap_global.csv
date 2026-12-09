@@ -1,0 +1,6 @@
+prediktor,rata-rata |SHAP|,pangkat
+X5 TPAK perempuan (%),1.126358975614702,1
+X3 Pertumbuhan PDRB ADHK (%),0.2790149618016774,2
+X1 Kemiskinan P0 (%),0.24822495938400344,3
+X2 Rata-rata lama sekolah (tahun),0.16413503962230055,4
+X4 TPAK laki-laki (%),0.15871749233565016,5

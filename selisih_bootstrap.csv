@@ -1,0 +1,3 @@
+pembanding,RMSE terbaik − RMSE pembanding (rata-rata),"2,5%","97,5%",keunggulan
+Linear Regression,-0.1545783436260649,-0.3263426035006255,-0.009022222509553849,terbaik lebih rendah
+XGBoost,-0.0020901504684323344,-0.04217908703399105,0.03844222586488471,belum pasti (interval mencakup 0)

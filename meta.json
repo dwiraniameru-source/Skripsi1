@@ -1,0 +1,98 @@
+{
+  "seed": 42,
+  "quick": false,
+  "fitur": [
+    "p0",
+    "rls",
+    "pdrb",
+    "tpak_l",
+    "tpak_p"
+  ],
+  "label": {
+    "p0": "X1 Kemiskinan P0 (%)",
+    "rls": "X2 Rata-rata lama sekolah (tahun)",
+    "pdrb": "X3 Pertumbuhan PDRB ADHK (%)",
+    "tpak_l": "X4 TPAK laki-laki (%)",
+    "tpak_p": "X5 TPAK perempuan (%)"
+  },
+  "label_pendek": {
+    "p0": "Kemiskinan (P0)",
+    "rls": "RLS",
+    "pdrb": "Pertumbuhan PDRB",
+    "tpak_l": "TPAK laki-laki",
+    "tpak_p": "TPAK perempuan"
+  },
+  "model_terbaik": "Random Forest",
+  "alasan_pemilihan": "RMSE dan MAE sulit dibedakan; dipilih model paling sederhana",
+  "hiperparameter": {
+    "Random Forest": {
+      "max_depth": 9,
+      "max_features": 3,
+      "min_samples_leaf": 3,
+      "n_estimators": 185
+    },
+    "XGBoost": {
+      "colsample_bytree": 0.8989883752535026,
+      "gamma": 0.1834160144529895,
+      "learning_rate": 0.02359825968453427,
+      "max_depth": 4,
+      "n_estimators": 210,
+      "reg_lambda": 4.885188715881422,
+      "subsample": 0.8998464928034349
+    }
+  },
+  "n_iter": {
+    "rf": 60,
+    "xgb": 100
+  },
+  "tol_sederhana": 0.01,
+  "n_boot": 1000,
+  "lipatan": [
+    {
+      "latih_tahun_x": [
+        2020
+      ],
+      "validasi_tahun_x": 2021
+    },
+    {
+      "latih_tahun_x": [
+        2020,
+        2021
+      ],
+      "validasi_tahun_x": 2022
+    },
+    {
+      "latih_tahun_x": [
+        2020,
+        2021,
+        2022
+      ],
+      "validasi_tahun_x": 2023
+    }
+  ],
+  "n_pengembangan": 476,
+  "n_holdout": 119,
+  "tahun_holdout": [
+    2024,
+    2025
+  ],
+  "versi": {
+    "python": "3.13.18",
+    "pandas": "2.2.3",
+    "numpy": "2.4.6",
+    "sklearn": "1.6.1",
+    "xgboost": "3.4.1",
+    "shap": "0.54.1"
+  },
+  "shap_mode": "interventional (data acuan = seluruh data pengembangan)",
+  "shap_metode": "enumerasi koalisi eksak (interventional)",
+  "shap_galat_treeexplainer": 0.03142633796875316,
+  "urut_provinsi": [
+    "DKI Jakarta",
+    "Jawa Barat",
+    "Jawa Tengah",
+    "DI Yogyakarta",
+    "Jawa Timur",
+    "Banten"
+  ]
+}
