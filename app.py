@@ -17,7 +17,7 @@ import streamlit as st
 # ----------------------------------------------------------------------------------------------
 st.set_page_config(page_title="Prediksi TPT Pulau Jawa", page_icon="📈", layout="wide", initial_sidebar_state="collapsed")
 
-ARTEFAK = Path(os.environ.get("TPT_ARTEFAK", Path(__file__).parent / "artefak"))
+ARTEFAK = Path(os.environ.get("TPT_ARTEFAK", Path(__file__).parent))
 BIRU, ORANYE, AQUA, ABU, ABU_MUDA = "#257de0", "#f47230", "#00b894", "#8a96a3", "#c9d1d9"
 WARNA_MODEL = {"Linear Regression": BIRU, "Random Forest": AQUA, "XGBoost": ORANYE,
                "Pembanding rata-rata": ABU, "Pembanding persistensi": ABU_MUDA}
