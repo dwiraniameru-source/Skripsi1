@@ -17,7 +17,8 @@ import streamlit as st
 # ----------------------------------------------------------------------------------------------
 st.set_page_config(page_title="Prediksi TPT Pulau Jawa", page_icon="📈", layout="wide", initial_sidebar_state="collapsed")
 
-ARTEFAK = Path(os.environ.get("TPT_ARTEFAK", Path(__file__).parent))
+_DIR = Path(__file__).parent
+ARTEFAK = Path(os.environ.get("TPT_ARTEFAK", _DIR / "artefak" if (_DIR / "artefak" / "meta.json").exists() else _DIR))
 BIRU, ORANYE, AQUA, ABU, ABU_MUDA = "#257de0", "#f47230", "#00b894", "#8a96a3", "#c9d1d9"
 WARNA_MODEL = {"Linear Regression": BIRU, "Random Forest": AQUA, "XGBoost": ORANYE,
                "Pembanding rata-rata": ABU, "Pembanding persistensi": ABU_MUDA}
@@ -204,23 +205,38 @@ with tab_ringkas:
 # ==============================================================================================
 with tab_prediksi:
     st.markdown("#### Prediksi per kabupaten/kota dan skenario *what-if*")
-    s1, s2, s3 = st.columns([1, 1.3, 1.1])
+    TAHUN_P = sorted(int(t) for t in panel.tahun.unique())
+    s1, s2, s0, s3 = st.columns([1, 1.3, .8, 1.1])
     prov = s1.selectbox("Provinsi", URUT_PROV, key="pilih_prov")
-    wil = pred26[pred26.provinsi == prov].sort_values("kabupaten_kota")
+    th = s0.selectbox("Tahun prediktor", TAHUN_P, index=len(TAHUN_P) - 1, key="pilih_tahun",
+                      help="Model membaca indikator tahun t dan memprediksi TPT tahun t+1.")
+    th1 = th + 1
+    wil = panel[(panel.provinsi == prov) & (panel.tahun == th)].sort_values("kabupaten_kota")
     nama_wil = s2.selectbox("Kabupaten/kota", wil.kabupaten_kota.tolist(), key=f"pilih_wil_{prov}")
     model_pakai = s3.selectbox("Model untuk skenario", list(MODEL), index=list(MODEL).index(TERBAIK), key="model_skenario",
                                help="Model terbaik dipilih berdasarkan aturan pada Bab III. Model lain ditampilkan sebagai pembanding.")
     baris = wil[wil.kabupaten_kota == nama_wil].iloc[0]
     kunci_wil = baris["id"]
+    tpt_t = float(baris["tpt"])
+    nxt = panel[(panel.id == kunci_wil) & (panel.tahun == th1)]
+    tpt_t1 = float(nxt.tpt.iloc[0]) if len(nxt) and pd.notna(nxt.tpt.iloc[0]) else None
+
+    th_uji = int(meta.get("tahun_holdout", [2024])[0])
+    if tpt_t1 is None:
+        st.markdown(f'<div class="catatan"><b>Prediksi ke depan.</b> TPT {th1} belum tersedia, sehingga prediksi ini belum dapat dibandingkan dengan data aktual.</div>', unsafe_allow_html=True)
+    elif th == th_uji:
+        st.markdown(f'<div class="catatan"><b>Data uji (<i>holdout</i>).</b> Pasangan {th} → {th1} tidak dipakai untuk melatih model, sehingga selisihnya menggambarkan kinerja pada data baru.</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="peringatan"><b>Data latih.</b> Pasangan {th} → {th1} termasuk data yang dipakai untuk melatih model, sehingga prediksinya cenderung lebih dekat ke nilai aktual daripada pada data baru. Gunakan tahun {th_uji} untuk menilai kinerja model.</div>', unsafe_allow_html=True)
 
     # rentang slider dari sebaran seluruh wilayah dan tahun
     rentang = {f: (float(panel[f].min()), float(panel[f].max())) for f in FITUR}
-    st.markdown("**Prediktor tahun 2025** (geser untuk membuat skenario; nilai awal adalah data aktual)")
+    st.markdown(f"**Prediktor tahun {th}** (geser untuk membuat skenario; nilai awal adalah data aktual)")
     versi = st.session_state.get("versi_reset", 0)
     cols = st.columns(len(FITUR)); skenario = []
     for col, f in zip(cols, FITUR):
         lo, hi = rentang[f]; awal = float(round(baris[f], 2)); lo, hi = min(lo, awal), max(hi, awal)
-        skenario.append(col.slider(LABEL[f], lo, hi, awal, step=0.01, key=f"sl_{kunci_wil}_{f}_{versi}"))
+        skenario.append(col.slider(LABEL[f], lo, hi, awal, step=0.01, key=f"sl_{kunci_wil}_{th}_{f}_{versi}"))
     if st.button("Kembalikan ke data aktual", key="reset"):
         st.session_state["versi_reset"] = versi + 1; st.rerun()
 
@@ -229,12 +245,16 @@ with tab_prediksi:
     berubah = any(abs(a - round(baris[f], 2)) > 1e-9 for a, f in zip(skenario, FITUR))
 
     k = st.columns(4)
-    k[0].markdown(kartu(f"Prediksi TPT 2026{' (skenario)' if berubah else ''}", fmt(pd_[model_pakai], 2) + "%", f"{nama_wil}, model {model_pakai}"), unsafe_allow_html=True)
-    k[1].markdown(kartu("TPT 2025 (aktual)", fmt(baris["tpt_2025_aktual"], 2) + "%", "Sakernas Agustus"), unsafe_allow_html=True)
-    sel = pd_[model_pakai] - baris["tpt_2025_aktual"]
-    k[2].markdown(kartu("Selisih terhadap 2025", f"{'+' if sel >= 0 else '−'}{fmt(abs(sel), 2)} poin", "Prediksi 2026 dikurangi TPT 2025"), unsafe_allow_html=True)
+    k[0].markdown(kartu(f"Prediksi TPT {th1}{' (skenario)' if berubah else ''}", fmt(pd_[model_pakai], 2) + "%", f"{nama_wil}, model {model_pakai}"), unsafe_allow_html=True)
+    k[1].markdown(kartu(f"TPT {th} (aktual)", fmt(tpt_t, 2) + "%", "Sakernas Agustus"), unsafe_allow_html=True)
+    if tpt_t1 is not None:
+        gal = pd_[model_pakai] - tpt_t1
+        k[2].markdown(kartu(f"TPT {th1} (aktual)", fmt(tpt_t1, 2) + "%", f"Selisih prediksi: {'+' if gal >= 0 else '−'}{fmt(abs(gal), 2)} poin"), unsafe_allow_html=True)
+    else:
+        sel = pd_[model_pakai] - tpt_t
+        k[2].markdown(kartu(f"Selisih terhadap {th}", f"{'+' if sel >= 0 else '−'}{fmt(abs(sel), 2)} poin", f"Prediksi {th1} dikurangi TPT {th}"), unsafe_allow_html=True)
     dsk = pd_[model_pakai] - pd_dasar[model_pakai]
-    k[3].markdown(kartu("Efek skenario", f"{'+' if dsk >= 0 else '−'}{fmt(abs(dsk), 2)} poin", "Dibanding prediksi dengan data aktual 2025"), unsafe_allow_html=True)
+    k[3].markdown(kartu("Efek skenario", f"{'+' if dsk >= 0 else '−'}{fmt(abs(dsk), 2)} poin", f"Dibanding prediksi dengan data aktual {th}"), unsafe_allow_html=True)
     st.write("")
 
     a, b = st.columns([1.35, 1])
@@ -243,7 +263,7 @@ with tab_prediksi:
         urut = np.argsort(-np.abs(phi)); ket = [f"{LP[FITUR[i]]} = {fmt(skenario[i], 2)}" for i in urut]
         f = go.Figure(go.Waterfall(
             orientation="h", measure=["absolute"] + ["relative"] * len(FITUR) + ["total"],
-            y=["Rata-rata data acuan"] + ket + ["Prediksi TPT 2026"], x=[dasar] + [phi[i] for i in urut] + [0],
+            y=["Rata-rata data acuan"] + ket + [f"Prediksi TPT {th1}"], x=[dasar] + [phi[i] for i in urut] + [0],
             connector=dict(line=dict(color=GARIS)), increasing=dict(marker_color=ORANYE), decreasing=dict(marker_color=BIRU), totals=dict(marker_color=INK),
             text=[fmt(dasar, 2)] + [f"{phi[i]:+.2f}".replace(".", ",") for i in urut] + [fmt(hasil, 2)], textposition="outside",
             hovertemplate="%{y}<br>%{text}<extra></extra>"))
@@ -257,9 +277,11 @@ with tab_prediksi:
         for n in MODEL:
             f.add_bar(x=[n], y=[pd_[n]], name=n, marker_color=WARNA_MODEL[n], marker_cornerradius=4, text=[fmt(pd_[n], 2)], textposition="outside",
                       hovertemplate=f"{n}<br>%{{y:.2f}}%<extra></extra>")
-        f.add_hline(y=float(baris["tpt_2025_aktual"]), line_dash="dot", line_color=INK2, annotation_text="TPT 2025", annotation_position="top left")
-        f.update_layout(bargap=.4, yaxis_title="Prediksi TPT 2026 (%)", xaxis=dict(gridcolor="rgba(0,0,0,0)"))
-        f.update_yaxes(range=[0, max(max(pd_.values()), float(baris["tpt_2025_aktual"])) * 1.25])
+        f.add_hline(y=tpt_t, line_dash="dot", line_color=INK2, annotation_text=f"TPT {th}", annotation_position="top left")
+        if tpt_t1 is not None:
+            f.add_hline(y=tpt_t1, line_dash="dash", line_color=ORANYE, annotation_text=f"TPT {th1} aktual", annotation_position="bottom right")
+        f.update_layout(bargap=.4, yaxis_title=f"Prediksi TPT {th1} (%)", xaxis=dict(gridcolor="rgba(0,0,0,0)"))
+        f.update_yaxes(range=[0, max(max(pd_.values()), tpt_t, tpt_t1 or 0) * 1.25])
         st.plotly_chart(tata(f, "Prediksi tiga model", 400, legenda=False), width="stretch")
     st.markdown('<div class="peringatan"><b>Cara membaca skenario.</b> Model ini menangkap pola hubungan statistik antarindikator pada data 2020–2025, bukan hubungan sebab-akibat. Mengubah satu prediktor menunjukkan bagaimana <i>keluaran model</i> berubah, bukan apa yang terjadi bila kebijakan benar-benar mengubah indikator itu. Prediktor yang saling berkaitan (misalnya TPAK laki-laki dan perempuan) sebaiknya dibaca bersama.</div>', unsafe_allow_html=True)
 
